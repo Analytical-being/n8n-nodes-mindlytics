@@ -28,6 +28,10 @@ In your n8n instance go to **Settings → Community Nodes**, click **Install**, 
 n8n-nodes-mindlytics
 ```
 
+To upgrade, open **Settings → Community Nodes** and click **Update** on the package.
+
+Tested with n8n 2.30.
+
 ## Credentials
 
 After installation, create a **Mindlytics API** credential:
@@ -38,12 +42,13 @@ After installation, create a **Mindlytics API** credential:
 
 ## Mindlytics Trigger
 
-Needs the **Dominate plan or above**, an API key with the `webhooks:write` scope, and an n8n instance on a **public https URL** (set `WEBHOOK_URL`; for local testing use a tunnel).
+Needs the **Dominate plan or above**, an API key with the `webhooks:write` scope, and an n8n instance on a **public https URL** (set `N8N_WEBHOOK_URL`, or `WEBHOOK_URL` on older n8n; for local testing use `n8n start --tunnel` or a tunnel such as cloudflared).
 
 - Activating the workflow creates a webhook in Mindlytics (it shows under **Integrations › Webhooks** as `n8n: <workflow name>`); deactivating removes it. An organization can have up to 10 webhooks, so prefer one trigger with several events and a Switch node over many triggers.
 - Every delivery is checked against its `X-Mindlytics-Signature` and rejected if unsigned, tampered with or more than 5 minutes old.
 - Each item is the event envelope: `{ id, type, created, api_version, deliveryId, data }`. Mindlytics retries failed deliveries with the same `id`, so skip ids you've already handled, and order by `created`.
-- **Send test** in Mindlytics reaches the editor while you listen for a test event. In the active workflow it's ignored unless you turn on **Include Test Events**.
+- **Test this trigger** in the editor registers a temporary webhook. n8n removes it after the first event, so click it again for each test. **Send test** in Mindlytics is a quick way to fire one.
+- In the active workflow, **Send test** events are acknowledged without running the workflow, unless you turn on **Include Test Events**.
 
 ## Usage Examples
 
@@ -99,6 +104,29 @@ Free-form replies (Reply, Send Interactive) only work within **24 hours of the c
 - **Get Many** operations support **Return All** to auto-paginate large result sets
 - Sends and creates carry an `Idempotency-Key` derived from the execution, so n8n's **Retry On Fail** never sends twice. Set your own key under Options if you need control across executions
 - Errors show Mindlytics' error code, hint and request ID (quote the request ID to hello@mindlytics.in). With **Continue On Fail**, failed items output `{ error, code }`
+
+## Changelog
+
+### 0.2.0
+- New **Mindlytics Trigger** node for webhook events, with signature verification
+- New **Conversation** resource: reply with text or files, send buttons, lists and link buttons, mark read, resolve and assign
+- New **Media** (upload) and **Account** (Get Me, Get Team) resources
+- Message **Retry**, Broadcast **Delete**, Send Template **by name**, **Dry Run**, automatic idempotency keys
+- Clearer errors with Mindlytics' code, hint and request ID
+- Credential test now calls `/api/v1/me`
+
+## Development
+
+```bash
+npm install
+npm run build    # compile to dist/
+npm run lint     # n8n community-node lint rules
+npm run check    # build + self-checks (signatures, interactive limits, idempotency)
+```
+
+To try it in n8n, point `N8N_CUSTOM_EXTENSIONS` at a folder containing the built package and start n8n.
+
+**Releasing:** bump `version` in `package.json`, merge to `main`, then push a tag `vX.Y.Z`. GitHub Actions stages the version on npm through trusted publishing (with provenance). It goes live after a maintainer approves it under **npmjs.com → n8n-nodes-mindlytics → Staged** or with `npm stage approve <stage-id>`.
 
 ## Links
 
