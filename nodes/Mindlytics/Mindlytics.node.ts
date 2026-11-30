@@ -4,18 +4,32 @@ import {
 	ILoadOptionsFunctions,
 	INodeExecutionData,
 	INodeListSearchResult,
+	INodePropertyOptions,
 	INodeType,
 	INodeTypeDescription,
+	NodeOperationError,
 	ResourceMapperField,
 	ResourceMapperFields,
 } from 'n8n-workflow';
 
-import { wbpApiRequest, wbpApiRequestAllItems } from './GenericFunctions';
 import {
+	buildInteractive,
+	errorCode,
+	idempotencyKey,
+	uploadMedia,
+	wbpApiRequest,
+	wbpApiRequestAllItems,
+} from './GenericFunctions';
+import {
+	AccountOperations,
 	BroadcastFields,
 	BroadcastOperations,
 	ContactFields,
 	ContactOperations,
+	ConversationFields,
+	ConversationOperations,
+	MediaFields,
+	MediaOperations,
 	MessageFields,
 	MessageOperations,
 	TemplateFields,
@@ -47,8 +61,11 @@ export class Mindlytics implements INodeType {
 				type: 'options',
 				noDataExpression: true,
 				options: [
+					{ name: 'Account', value: 'account' },
 					{ name: 'Broadcast', value: 'broadcast' },
 					{ name: 'Contact', value: 'contact' },
+					{ name: 'Conversation', value: 'conversation' },
+					{ name: 'Media', value: 'media' },
 					{ name: 'Message', value: 'message' },
 					{ name: 'Template', value: 'template' },
 				],
@@ -62,11 +79,41 @@ export class Mindlytics implements INodeType {
 			...TemplateFields,
 			...BroadcastOperations,
 			...BroadcastFields,
+			...ConversationOperations,
+			...ConversationFields,
+			...MediaOperations,
+			...MediaFields,
+			...AccountOperations,
 		],
 	};
 
 	methods = {
+		loadOptions: {
+			async getTeam(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+				return teamOptions.call(this);
+			},
+			async getTeamWithUnassign(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+				return [{ name: 'Unassign', value: UNASSIGN }, ...(await teamOptions.call(this))];
+			},
+		},
+
 		listSearch: {
+			async searchConversations(
+				this: ILoadOptionsFunctions,
+				filter?: string,
+			): Promise<INodeListSearchResult> {
+				const qs: IDataObject = { limit: 100 };
+				if (filter) qs.search = filter;
+				const data = await wbpApiRequest.call(this, 'GET', '/api/v1/conversations', {}, qs);
+				const conversations = (data.conversations ?? []) as IDataObject[];
+				return {
+					results: conversations.map((c) => {
+						const contact = (c.contact ?? {}) as IDataObject;
+						const who = (contact.name as string) || (contact.phoneNumber as string) || (c.id as string);
+						return { name: `${who} (${c.status})`, value: c.id as string };
+					}),
+				};
+			},
 			async searchContacts(
 				this: ILoadOptionsFunctions,
 				filter?: string,
@@ -156,25 +203,33 @@ export class Mindlytics implements INodeType {
 		const operation = this.getNodeParameter('operation', 0) as string;
 		const returnData: INodeExecutionData[] = [];
 
+		const handlers: Record<
+			string,
+			(this: IExecuteFunctions, operation: string, i: number) => Promise<IDataObject | IDataObject[]>
+		> = {
+			account: handleAccount,
+			broadcast: handleBroadcast,
+			contact: handleContact,
+			conversation: handleConversation,
+			media: handleMedia,
+			message: handleMessage,
+			template: handleTemplate,
+		};
+
 		for (let i = 0; i < items.length; i++) {
-			let result: IDataObject | IDataObject[];
-
-			if (resource === 'contact') {
-				result = await handleContact.call(this, operation, i);
-			} else if (resource === 'message') {
-				result = await handleMessage.call(this, operation, i);
-			} else if (resource === 'template') {
-				result = await handleTemplate.call(this, operation, i);
-			} else if (resource === 'broadcast') {
-				result = await handleBroadcast.call(this, operation, i);
-			} else {
-				result = {};
-			}
-
-			if (Array.isArray(result)) {
-				returnData.push(...result.map((r) => ({ json: r })));
-			} else {
-				returnData.push({ json: result });
+			try {
+				const result = await handlers[resource].call(this, operation, i);
+				const rows = Array.isArray(result) ? result : [result];
+				returnData.push(...rows.map((r) => ({ json: r, pairedItem: { item: i } })));
+			} catch (error) {
+				if (this.continueOnFail()) {
+					returnData.push({
+						json: { error: (error as Error).message, code: errorCode(error) },
+						pairedItem: { item: i },
+					});
+					continue;
+				}
+				throw error;
 			}
 		}
 
@@ -203,7 +258,7 @@ async function handleContact(
 			body.customFields = parseJsonField(additional.customFields);
 		}
 
-		return wbpApiRequest.call(this, 'POST', '/api/v1/contacts', body);
+		return wbpApiRequest.call(this, 'POST', '/api/v1/contacts', body, {}, idempotencyHeader.call(this, i, body));
 	}
 
 	if (operation === 'get') {
@@ -258,7 +313,8 @@ async function handleContact(
 	if (operation === 'bulkImport') {
 		const raw = this.getNodeParameter('contacts', i);
 		const contacts = typeof raw === 'string' ? JSON.parse(raw) : raw;
-		return wbpApiRequest.call(this, 'POST', '/api/v1/contacts/bulk', { contacts });
+		const body = { contacts };
+		return wbpApiRequest.call(this, 'POST', '/api/v1/contacts/bulk', body, {}, idempotencyHeader.call(this, i, body));
 	}
 
 	return {};
@@ -276,15 +332,27 @@ async function handleMessage(
 		return wbpApiRequest.call(this, 'GET', `/api/v1/messages/${messageId}`);
 	}
 
+	if (operation === 'retry') {
+		const messageId = this.getNodeParameter('messageId', i) as string;
+		return wbpApiRequest.call(this, 'POST', `/api/v1/messages/${messageId}/retry`);
+	}
+
 	if (operation === 'sendTemplate') {
 		const contactLocator = this.getNodeParameter('contactId', i) as IDataObject;
-		const templateId = this.getNodeParameter('templateId', i, '', { extractValue: true }) as string;
+		const templateLocator = this.getNodeParameter('templateId', i) as IDataObject;
+		const options = this.getNodeParameter('sendOptions', i, {}) as IDataObject;
 		const templateVars = this.getNodeParameter('templateVariables', i) as {
 			value: Record<string, string | null> | null;
 		};
 		const vars = templateVars.value ?? {};
 
-		const body: IDataObject = { templateId };
+		const body: IDataObject = {};
+		if (templateLocator.mode === 'name') {
+			body.templateName = String(templateLocator.value ?? '').trim();
+			if (options.language) body.language = options.language;
+		} else {
+			body.templateId = String(templateLocator.value ?? '').trim();
+		}
 		if (contactLocator.mode === 'phone') {
 			body.phoneNumber = contactLocator.value as string;
 		} else {
@@ -328,7 +396,14 @@ async function handleMessage(
 
 		if (Object.keys(parameters).length) body.parameters = parameters;
 
-		return wbpApiRequest.call(this, 'POST', '/api/v1/messages/template', body);
+		return wbpApiRequest.call(
+			this,
+			'POST',
+			'/api/v1/messages/template',
+			body,
+			options.dryRun ? { dry_run: true } : {},
+			idempotencyHeader.call(this, i, body, options.idempotencyKey),
+		);
 	}
 
 	return {};
@@ -342,8 +417,16 @@ async function handleTemplate(
 	i: number,
 ): Promise<IDataObject | IDataObject[]> {
 	if (operation === 'get') {
-		const templateId = this.getNodeParameter('templateId', i) as string;
-		return wbpApiRequest.call(this, 'GET', `/api/v1/templates/${templateId}`);
+		const templateId = String(this.getNodeParameter('templateId', i)).trim();
+		// The API has no GET /templates/{id}; find it in the list.
+		const templates = await wbpApiRequestAllItems.call(this, 'GET', '/api/v1/templates', 'templates');
+		const template = templates.find((t) => String(t.id) === templateId);
+		if (!template) {
+			throw new NodeOperationError(this.getNode(), `No approved template with ID "${templateId}"`, {
+				itemIndex: i,
+			});
+		}
+		return template;
 	}
 
 	if (operation === 'getAll') {
@@ -382,6 +465,11 @@ async function handleBroadcast(
 		return wbpApiRequest.call(this, 'GET', `/api/v1/broadcasts/${broadcastId}`);
 	}
 
+	if (operation === 'delete') {
+		const broadcastId = this.getNodeParameter('broadcastId', i) as string;
+		return wbpApiRequest.call(this, 'DELETE', `/api/v1/broadcasts/${broadcastId}`);
+	}
+
 	if (operation === 'getAll') {
 		const returnAll = this.getNodeParameter('returnAll', i) as boolean;
 		const filters = this.getNodeParameter('filters', i) as IDataObject;
@@ -391,11 +479,11 @@ async function handleBroadcast(
 		});
 
 		if (returnAll) {
-			return wbpApiRequestAllItems.call(this, 'GET', '/api/v1/broadcasts/', 'broadcasts', {}, qs);
+			return wbpApiRequestAllItems.call(this, 'GET', '/api/v1/broadcasts', 'broadcasts', {}, qs);
 		}
 
 		const limit = this.getNodeParameter('limit', i) as number;
-		const response = (await wbpApiRequest.call(this, 'GET', '/api/v1/broadcasts/', {}, {
+		const response = (await wbpApiRequest.call(this, 'GET', '/api/v1/broadcasts', {}, {
 			...qs,
 			limit,
 		})) as IDataObject;
@@ -460,13 +548,182 @@ async function handleBroadcast(
 			);
 		}
 
-		return wbpApiRequest.call(this, 'POST', '/api/v1/broadcasts', body);
+		return wbpApiRequest.call(
+			this,
+			'POST',
+			'/api/v1/broadcasts',
+			body,
+			options.dryRun ? { dry_run: true } : {},
+			idempotencyHeader.call(this, i, body, options.idempotencyKey),
+		);
 	}
 
 	return {};
 }
 
+// ─── CONVERSATION HANDLERS ───────────────────────────────────────────────────
+
+const UNASSIGN = '__unassign__';
+
+async function handleConversation(
+	this: IExecuteFunctions,
+	operation: string,
+	i: number,
+): Promise<IDataObject | IDataObject[]> {
+	if (operation === 'getAll') {
+		const filters = this.getNodeParameter('filters', i) as IDataObject;
+		const qs = stripEmpty({
+			status: filters.status,
+			phone: filters.phone,
+			assignedToId: filters.assignedToId,
+			unassigned: filters.unassigned === true ? true : undefined,
+			search: filters.search,
+		});
+		return listOrAll.call(this, i, '/api/v1/conversations', 'conversations', qs);
+	}
+
+	const id = await resolveConversationId.call(this, i);
+	const base = `/api/v1/conversations/${id}`;
+
+	if (operation === 'get') return wbpApiRequest.call(this, 'GET', base);
+
+	if (operation === 'getMessages') {
+		const filters = this.getNodeParameter('messageFilters', i) as IDataObject;
+		const qs = stripEmpty({ direction: filters.direction, since: filters.since });
+		return listOrAll.call(this, i, `${base}/messages`, 'messages', qs);
+	}
+
+	if (operation === 'update') {
+		const fields = this.getNodeParameter('updateFields', i) as IDataObject;
+		const body: IDataObject = {};
+		if (fields.status) body.status = fields.status;
+		if (fields.assignedToId) body.assignedToId = fields.assignedToId === UNASSIGN ? null : fields.assignedToId;
+		if (!Object.keys(body).length) {
+			throw new NodeOperationError(this.getNode(), 'Add a Status or Assign To under Update Fields', {
+				itemIndex: i,
+			});
+		}
+		return wbpApiRequest.call(this, 'PATCH', base, body);
+	}
+
+	if (operation === 'markRead') {
+		const typing = this.getNodeParameter('typing', i) as boolean;
+		return wbpApiRequest.call(this, 'POST', `${base}/read`, typing ? { typing: true } : {});
+	}
+
+	if (operation === 'reply' || operation === 'sendInteractive') {
+		const text = this.getNodeParameter('text', i) as string;
+		const body: IDataObject = {};
+		if (text) body.text = text;
+
+		if (operation === 'reply') {
+			const attachment = this.getNodeParameter('attachment', i) as string;
+			if (attachment === 'binary') {
+				const binaryPropertyName = this.getNodeParameter('binaryPropertyName', i) as string;
+				body.mediaId = (await uploadMedia.call(this, i, binaryPropertyName)).mediaId;
+			} else if (attachment === 'mediaId') {
+				body.mediaId = this.getNodeParameter('mediaId', i) as string;
+			}
+			if (!body.text && !body.mediaId) {
+				throw new NodeOperationError(this.getNode(), 'Add a Text or an Attachment', { itemIndex: i });
+			}
+		} else {
+			if (!body.text) throw new NodeOperationError(this.getNode(), 'Body Text is required', { itemIndex: i });
+			const type = this.getNodeParameter('interactiveType', i) as string;
+			const options = this.getNodeParameter('interactiveOptions', i) as IDataObject;
+			try {
+				body.interactive = buildInteractive(type, {
+					buttons:
+						type === 'button'
+							? (((this.getNodeParameter('buttons', i) as IDataObject).button ?? []) as Array<{
+									id: string;
+									title: string;
+								}>)
+							: undefined,
+					buttonText: type === 'list' ? (this.getNodeParameter('buttonText', i) as string) : undefined,
+					sections: type === 'list' ? this.getNodeParameter('sections', i) : undefined,
+					displayText: type === 'cta_url' ? (this.getNodeParameter('displayText', i) as string) : undefined,
+					url: type === 'cta_url' ? (this.getNodeParameter('url', i) as string) : undefined,
+					footer: options.footer as string | undefined,
+				});
+			} catch (error) {
+				throw new NodeOperationError(this.getNode(), (error as Error).message, { itemIndex: i });
+			}
+		}
+
+		try {
+			return await wbpApiRequest.call(this, 'POST', `${base}/messages`, body, {}, idempotencyHeader.call(this, i, body));
+		} catch (error) {
+			if (errorCode(error) === 'WINDOW_CLOSED') {
+				(error as { description?: string }).description =
+					'The 24-hour reply window is closed. Use Message → Send Template instead, or check $json.replyWindow.open with Conversation → Get first.';
+			}
+			throw error;
+		}
+	}
+
+	return {};
+}
+
+async function resolveConversationId(this: IExecuteFunctions, i: number): Promise<string> {
+	const locator = this.getNodeParameter('conversationId', i) as IDataObject;
+	const value = String(locator.value ?? '').trim();
+	if (locator.mode !== 'phone') return value;
+
+	const data = await wbpApiRequest.call(this, 'GET', '/api/v1/conversations', {}, { phone: value, limit: 1 });
+	const conversation = ((data.conversations ?? []) as IDataObject[])[0];
+	if (!conversation) {
+		throw new NodeOperationError(this.getNode(), `No conversation with phone number ${value}`, { itemIndex: i });
+	}
+	return conversation.id as string;
+}
+
+// ─── MEDIA / ACCOUNT HANDLERS ────────────────────────────────────────────────
+
+async function handleMedia(this: IExecuteFunctions, operation: string, i: number): Promise<IDataObject> {
+	if (operation === 'upload') {
+		return uploadMedia.call(this, i, this.getNodeParameter('binaryPropertyName', i) as string);
+	}
+	return {};
+}
+
+async function handleAccount(
+	this: IExecuteFunctions,
+	operation: string,
+): Promise<IDataObject | IDataObject[]> {
+	if (operation === 'getMe') return wbpApiRequest.call(this, 'GET', '/api/v1/me');
+	if (operation === 'getTeam') {
+		return ((await wbpApiRequest.call(this, 'GET', '/api/v1/team')).team ?? []) as IDataObject[];
+	}
+	return {};
+}
+
+async function teamOptions(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+	const team = ((await wbpApiRequest.call(this, 'GET', '/api/v1/team')).team ?? []) as IDataObject[];
+	return team.map((t) => ({ name: `${t.name} (${t.email})`, value: t.id as string }));
+}
+
 // ─── UTILITIES ───────────────────────────────────────────────────────────────
+
+async function listOrAll(
+	this: IExecuteFunctions,
+	i: number,
+	endpoint: string,
+	itemsKey: string,
+	qs: IDataObject,
+): Promise<IDataObject[]> {
+	if (this.getNodeParameter('returnAll', i) as boolean) {
+		return wbpApiRequestAllItems.call(this, 'GET', endpoint, itemsKey, {}, qs);
+	}
+	const limit = this.getNodeParameter('limit', i) as number;
+	const data = await wbpApiRequest.call(this, 'GET', endpoint, {}, { ...qs, limit: Math.min(limit, 100) });
+	return ((data[itemsKey] as IDataObject[]) ?? []).slice(0, limit);
+}
+
+function idempotencyHeader(this: IExecuteFunctions, i: number, body: unknown, custom?: unknown): IDataObject {
+	const key = (custom as string) || idempotencyKey(this.getExecutionId(), this.getNode().name, i, body);
+	return { 'Idempotency-Key': key };
+}
 
 function stripEmpty(obj: IDataObject): IDataObject {
 	return Object.fromEntries(
@@ -567,7 +824,7 @@ async function fetchTemplate(
 		) as IDataObject;
 		const data = (res.data ?? res) as IDataObject;
 		const templates = (data.templates ?? []) as IDataObject[];
-		return templates.find((t) => String(t.id) === String(templateId)) ?? null;
+		return templates.find((t) => String(t.id) === String(templateId) || t.name === templateId) ?? null;
 	} catch {
 		return null;
 	}
