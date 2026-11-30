@@ -15,6 +15,12 @@ export const MessageOperations: INodeProperties[] = [
 				action: 'Get a message',
 			},
 			{
+				name: 'Retry',
+				value: 'retry',
+				description: 'Queue a FAILED message again (not campaign messages)',
+				action: 'Retry a failed message',
+			},
+			{
 				name: 'Send Template',
 				value: 'sendTemplate',
 				description: 'Send a WhatsApp template message to a contact',
@@ -33,7 +39,7 @@ export const MessageFields: INodeProperties[] = [
 		type: 'string',
 		required: true,
 		default: '',
-		displayOptions: { show: { resource: ['message'], operation: ['get'] } },
+		displayOptions: { show: { resource: ['message'], operation: ['get', 'retry'] } },
 	},
 
 	// ─── SEND TEMPLATE ───────────────────────────────────────────────────────
@@ -87,6 +93,12 @@ export const MessageFields: INodeProperties[] = [
 				type: 'string',
 				placeholder: 'e.g. template_abc123',
 			},
+			{
+				displayName: 'By Name',
+				name: 'name',
+				type: 'string',
+				placeholder: 'e.g. order_update',
+			},
 		],
 	},
 
@@ -109,5 +121,39 @@ export const MessageFields: INodeProperties[] = [
 				noFieldsError: 'Select a template above, then click ↻ Refresh to load its variables',
 			},
 		},
+	},
+	{
+		displayName: 'Options',
+		name: 'sendOptions',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
+		displayOptions: { show: { resource: ['message'], operation: ['sendTemplate'] } },
+		options: [
+			{
+				displayName: 'Dry Run',
+				name: 'dryRun',
+				type: 'boolean',
+				default: true,
+				description:
+					'Whether to only preview the send (message text, contact, estimated cost) without sending or saving anything',
+			},
+			{
+				displayName: 'Idempotency Key',
+				name: 'idempotencyKey',
+				type: 'string',
+				default: '',
+				description:
+					'Same key and body within 24 hours returns the first result and sends nothing again. Leave empty to use one derived from this execution, so n8n retries never double-send.',
+			},
+			{
+				displayName: 'Language',
+				name: 'language',
+				type: 'string',
+				default: '',
+				placeholder: 'en_US',
+				description: 'With a template By Name: needed only when that name exists in more than one language',
+			},
+		],
 	},
 ];

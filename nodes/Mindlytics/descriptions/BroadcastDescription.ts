@@ -15,6 +15,12 @@ export const BroadcastOperations: INodeProperties[] = [
 				action: 'Create a broadcast',
 			},
 			{
+				name: 'Delete',
+				value: 'delete',
+				description: 'Cancel a scheduled or queued broadcast, or delete a finished one with its report',
+				action: 'Delete a broadcast',
+			},
+			{
 				name: 'Get',
 				value: 'get',
 				description: 'Get broadcast status and analytics',
@@ -39,7 +45,7 @@ export const BroadcastFields: INodeProperties[] = [
 		type: 'string',
 		required: true,
 		default: '',
-		displayOptions: { show: { resource: ['broadcast'], operation: ['get'] } },
+		displayOptions: { show: { resource: ['broadcast'], operation: ['get', 'delete'] } },
 	},
 
 	// ─── GET ALL ─────────────────────────────────────────────────────────────
@@ -271,6 +277,22 @@ export const BroadcastFields: INodeProperties[] = [
 						],
 					},
 				],
+			},
+			{
+				displayName: 'Dry Run',
+				name: 'dryRun',
+				type: 'boolean',
+				default: true,
+				description:
+					'Whether to only preview (recipient count, estimated Meta cost) without sending or saving anything',
+			},
+			{
+				displayName: 'Idempotency Key',
+				name: 'idempotencyKey',
+				type: 'string',
+				default: '',
+				description:
+					'Same key and body within 24 hours returns the first result and creates nothing again. Leave empty to use one derived from this execution.',
 			},
 			{
 				displayName: 'Scheduled At',
