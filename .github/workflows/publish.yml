@@ -1,4 +1,4 @@
-name: Publish to npm
+name: Stage release on npm
 
 on:
   push:
@@ -31,5 +31,8 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Publish
-        run: npm publish --provenance --access public --loglevel verbose
+      # Staged: the version waits on npmjs.com until a maintainer approves it with 2FA
+      # (npmjs.com → package → Staged, or `npm stage approve <stage-id>`).
+      # Provenance is attached automatically with trusted publishing.
+      - name: Stage publish
+        run: npm stage publish --access public --loglevel verbose
