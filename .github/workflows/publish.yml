@@ -17,7 +17,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          registry-url: 'https://registry.npmjs.org'
 
       # Trusted publishing needs npm 11.5.1+; Node 22 ships npm 10.
       - name: Upgrade npm
@@ -33,4 +32,4 @@ jobs:
         run: npm run lint
 
       - name: Publish
-        run: npm publish --provenance --access public
+        run: npm publish --provenance --access public --loglevel verbose
