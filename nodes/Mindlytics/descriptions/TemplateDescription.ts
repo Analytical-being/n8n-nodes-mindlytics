@@ -11,7 +11,7 @@ export const TemplateOperations: INodeProperties[] = [
 			{
 				name: 'Get',
 				value: 'get',
-				description: 'Get a template by ID',
+				description: 'Get a template in any status, with its variables and Meta\'s rejection reason',
 				action: 'Get a template',
 			},
 			{
@@ -82,6 +82,14 @@ export const TemplateFields: INodeProperties[] = [
 				default: '',
 				placeholder: 'en',
 				description: 'Filter by language code (e.g. en, en_US, hi)',
+			},
+			{
+				displayName: 'Name',
+				name: 'name',
+				type: 'string',
+				default: '',
+				placeholder: 'order_update',
+				description: 'Exact template name. Returns that template in every language it exists in.',
 			},
 			{
 				displayName: 'Offset',

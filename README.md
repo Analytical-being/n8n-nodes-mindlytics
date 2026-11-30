@@ -10,8 +10,8 @@ It adds two nodes: **Mindlytics WhatsApp Marketing** (actions) and **Mindlytics 
 |---|---|
 | **Conversation** | Get, Get Many, Get Messages, Reply (text or file), Send Interactive (buttons, list, link button), Mark Read (with typing), Update (status, assign) |
 | **Message** | Send Template (by ID or name, with Dry Run), Get, Retry |
-| **Contact** | Create, Get, Get Many, Update, Delete, Bulk Import |
-| **Template** | Get, Get Many |
+| **Contact** | Create, Get, Get Many, Update, Delete, Bulk Import, Opt Out, Opt In |
+| **Template** | Get (any status, with Meta's rejection reason), Get Many (filter by name, category, language) |
 | **Broadcast** | Create (with Dry Run), Get, Get Many, Delete |
 | **Media** | Upload |
 | **Account** | Get Me, Get Team |
@@ -72,6 +72,13 @@ Free-form replies (Reply, Send Interactive) only work within **24 hours of the c
 2. Pick a contact **From List**, enter a **Contact ID**, or enter a **Phone Number** directly (the contact is created automatically if it doesn't exist)
 3. Pick a **Template** and fill in any header / body / button variables
 
+### Stop WhatsApp marketing when a customer unsubscribes elsewhere
+
+1. Your CRM or Shopify unsubscribe webhook → **Mindlytics** → Contact → **Get Many**, Search by phone, to find the contact ID
+2. **Mindlytics** → Contact → **Opt Out**, Reason `Unsubscribed in our CRM`
+
+The number joins the opt-out list that campaigns, follow-ups and template sends respect, and the reason is kept in the contact's consent history. Use **Opt In** only when the customer asks to get messages again; it brings back an opted-out contact, not a blocked one.
+
 ### Bulk Import Contacts
 
 1. Set Resource → **Contact**, Operation → **Bulk Import**
@@ -106,6 +113,11 @@ Free-form replies (Reply, Send Interactive) only work within **24 hours of the c
 - Errors show Mindlytics' error code, hint and request ID (quote the request ID to hello@mindlytics.in). With **Continue On Fail**, failed items output `{ error, code }`
 
 ## Changelog
+
+### 0.2.1
+- Contact **Opt Out** and **Opt In**, with a reason kept in the consent history
+- Template **Get** returns a template in any status, with Meta's rejection reason
+- Template **Get Many** can filter by exact template **Name**
 
 ### 0.2.0
 - New **Mindlytics Trigger** node for webhook events, with signature verification

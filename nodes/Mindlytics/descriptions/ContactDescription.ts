@@ -39,6 +39,18 @@ export const ContactOperations: INodeProperties[] = [
 				action: 'Get many contacts',
 			},
 			{
+				name: 'Opt In',
+				value: 'optIn',
+				description: 'Let an opted-out contact receive marketing again. Only when the customer asked for it.',
+				action: 'Opt in a contact',
+			},
+			{
+				name: 'Opt Out',
+				value: 'optOut',
+				description: 'Stop campaigns, follow-ups and template sends to a contact (e.g. after an unsubscribe in your CRM)',
+				action: 'Opt out a contact',
+			},
+			{
 				name: 'Update',
 				value: 'update',
 				description: 'Update a contact',
@@ -107,7 +119,18 @@ export const ContactFields: INodeProperties[] = [
 		type: 'string',
 		required: true,
 		default: '',
-		displayOptions: { show: { resource: ['contact'], operation: ['get', 'update', 'delete'] } },
+		displayOptions: {
+			show: { resource: ['contact'], operation: ['get', 'update', 'delete', 'optOut', 'optIn'] },
+		},
+	},
+	{
+		displayName: 'Reason',
+		name: 'reason',
+		type: 'string',
+		default: '',
+		placeholder: 'Unsubscribed in our CRM',
+		description: "Why, kept in the contact's consent history (up to 500 characters)",
+		displayOptions: { show: { resource: ['contact'], operation: ['optOut', 'optIn'] } },
 	},
 
 	// ─── GET ALL ─────────────────────────────────────────────────────────────

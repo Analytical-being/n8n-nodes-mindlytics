@@ -310,6 +310,13 @@ async function handleContact(
 		return { success: true };
 	}
 
+	if (operation === 'optOut' || operation === 'optIn') {
+		const contactId = this.getNodeParameter('contactId', i) as string;
+		const reason = (this.getNodeParameter('reason', i, '') as string).trim();
+		const path = operation === 'optOut' ? 'opt-out' : 'opt-in';
+		return wbpApiRequest.call(this, 'POST', `/api/v1/contacts/${contactId}/${path}`, reason ? { reason } : {});
+	}
+
 	if (operation === 'bulkImport') {
 		const raw = this.getNodeParameter('contacts', i);
 		const contacts = typeof raw === 'string' ? JSON.parse(raw) : raw;
@@ -418,15 +425,7 @@ async function handleTemplate(
 ): Promise<IDataObject | IDataObject[]> {
 	if (operation === 'get') {
 		const templateId = String(this.getNodeParameter('templateId', i)).trim();
-		// The API has no GET /templates/{id}; find it in the list.
-		const templates = await wbpApiRequestAllItems.call(this, 'GET', '/api/v1/templates', 'templates');
-		const template = templates.find((t) => String(t.id) === templateId);
-		if (!template) {
-			throw new NodeOperationError(this.getNode(), `No approved template with ID "${templateId}"`, {
-				itemIndex: i,
-			});
-		}
-		return template;
+		return wbpApiRequest.call(this, 'GET', `/api/v1/templates/${encodeURIComponent(templateId)}`);
 	}
 
 	if (operation === 'getAll') {
@@ -435,6 +434,7 @@ async function handleTemplate(
 		const qs = stripEmpty({
 			category: filters.category,
 			language: filters.language,
+			name: filters.name,
 			offset: filters.offset,
 		});
 
