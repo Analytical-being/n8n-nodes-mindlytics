@@ -33,8 +33,8 @@ export class WhatsappBusinessPlatformApi implements ICredentialType {
 	test: ICredentialTestRequest = {
 		request: {
 			baseURL: 'https://wbp-api.mindlytics.in',
-			url: '/api/v1/templates',
-			qs: { limit: 1 },
+			// Works with any valid key, whatever its scopes.
+			url: '/api/v1/me',
 		},
 	};
 }

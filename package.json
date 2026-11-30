@@ -1,7 +1,7 @@
 {
   "name": "n8n-nodes-mindlytics",
-  "version": "0.1.17",
-  "description": "N8N community node for Mindlytics – WhatsApp Business Platform",
+  "version": "0.2.0",
+  "description": "N8N community node for Mindlytics – WhatsApp Business Platform: messages, conversations, broadcasts and webhook triggers",
   "keywords": [
     "n8n",
     "n8n-community-node-package",
@@ -23,6 +23,7 @@
   "main": "index.js",
   "scripts": {
     "build": "tsc && gulp build:icons",
+    "check": "npm run build && node scripts/check.js",
     "dev": "tsc --watch",
     "format": "prettier nodes credentials --write",
     "lint": "eslint nodes credentials --ext .ts",
@@ -38,7 +39,8 @@
       "dist/credentials/WhatsappBusinessPlatformApi.credentials.js"
     ],
     "nodes": [
-      "dist/nodes/Mindlytics/Mindlytics.node.js"
+      "dist/nodes/Mindlytics/Mindlytics.node.js",
+      "dist/nodes/Mindlytics/MindlyticsTrigger.node.js"
     ]
   },
   "peerDependencies": {
