@@ -2,12 +2,14 @@ import {
 	IAuthenticateGeneric,
 	ICredentialTestRequest,
 	ICredentialType,
+	Icon,
 	INodeProperties,
 } from 'n8n-workflow';
 
 export class WhatsappBusinessPlatformApi implements ICredentialType {
 	name = 'whatsappBusinessPlatformApi';
 	displayName = 'Mindlytics API';
+	icon: Icon = { light: 'file:../nodes/Mindlytics/mindlytics.svg', dark: 'file:../nodes/Mindlytics/mindlytics.dark.svg' };
 	documentationUrl = 'https://docs.mindlytics.in/';
 	properties: INodeProperties[] = [
 		{

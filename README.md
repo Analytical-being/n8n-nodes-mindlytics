@@ -114,6 +114,12 @@ The number joins the opt-out list that campaigns, follow-ups and template sends 
 
 ## Changelog
 
+### 0.2.2
+- Passes n8n's community package scan (`npx @n8n/scan-community-package`)
+- Mindlytics node can be used as a tool by AI Agent nodes
+- Credential shows the Mindlytics icon
+- Deactivating a trigger now reports Mindlytics API errors instead of failing silently (an already deleted webhook still counts as success)
+
 ### 0.2.1
 - Contact **Opt Out** and **Opt In**, with a reason kept in the consent history
 - Template **Get** returns a template in any status, with Meta's rejection reason

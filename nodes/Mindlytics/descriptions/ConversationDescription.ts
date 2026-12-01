@@ -285,9 +285,8 @@ export const ConversationFields: INodeProperties[] = [
 		typeOptions: { multipleValues: true, maxValue: 3 },
 		default: {},
 		placeholder: 'Add Button',
-		// eslint-disable-next-line n8n-nodes-base/node-param-description-miscased-id -- field path users type
 		description:
-			'When the customer taps one, message.received carries data.message.reply.id. Branch on that ID, not on the text.',
+			'When the customer taps one, message.received carries its ID in data.message.reply. Branch on that ID, not on the text.',
 		displayOptions: { show: { resource: ['conversation'], operation: ['sendInteractive'], interactiveType: ['button'] } },
 		options: [
 			{
@@ -317,9 +316,8 @@ export const ConversationFields: INodeProperties[] = [
 		default:
 			'[\n  {\n    "title": "Tomorrow",\n    "rows": [\n      { "id": "am", "title": "Morning", "description": "9 am to 1 pm" },\n      { "id": "pm", "title": "Evening", "description": "4 pm to 8 pm" }\n    ]\n  }\n]',
 		required: true,
-		// eslint-disable-next-line n8n-nodes-base/node-param-description-miscased-id -- field path users type
 		description:
-			'1 to 10 sections, at most 10 rows in total. Section title ≤24, row ID ≤200, row title ≤24, row description ≤72 characters. A pick comes back as data.message.reply.id.',
+			'1 to 10 sections, at most 10 rows in total. Section title ≤24, row ID ≤200, row title ≤24, row description ≤72 characters. The picked row ID comes back in data.message.reply.',
 		displayOptions: { show: { resource: ['conversation'], operation: ['sendInteractive'], interactiveType: ['list'] } },
 	},
 	{
