@@ -116,8 +116,8 @@ The number joins the opt-out list that campaigns, follow-ups and template sends 
 
 ## Changelog
 
-### 0.3.0
-- Needs Mindlytics API 1.7.0. Template sends and broadcasts send `variables` and `headerMediaUrl` instead of `parameters`
+### 0.2.3
+- Needs Mindlytics API 1.6.1. Template sends and broadcasts send `variables` and `headerMediaUrl` instead of `parameters`
 - Template Variables load from the template's `requires`: the header file link and every variable (named, buttons, coupon codes, offers), with Meta's sample
 - Broadcasts can carry a header image, video or document (before, the link was sent in the wrong field)
 - Contact Field Mappings need a fallback; the key field is no longer hidden

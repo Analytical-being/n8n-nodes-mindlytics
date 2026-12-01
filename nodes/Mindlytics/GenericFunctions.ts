@@ -255,7 +255,7 @@ function assertUnique(ids: string[], label: string): void {
 	}
 }
 
-// ─── Template needs (API 1.7.0: a template's `requires`, a send's `variables`) ──────────────
+// ─── Template needs (API 1.6.1: a template's `requires`, a send's `variables`) ──────────────
 
 /** The resource mapper field that holds a media header's link; every other field id is a requires.variables key */
 export const HEADER_MEDIA_FIELD = 'headerMediaUrl';
