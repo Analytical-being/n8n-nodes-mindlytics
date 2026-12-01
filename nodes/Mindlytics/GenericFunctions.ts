@@ -7,6 +7,7 @@ import {
 	IHttpRequestOptions,
 	ILoadOptionsFunctions,
 	IWebhookFunctions,
+	jsonParse,
 } from 'n8n-workflow';
 
 export const BASE_URL = 'https://wbp-api.mindlytics.in';
@@ -203,11 +204,7 @@ export function buildInteractive(
 		if (buttonText.length > 20) throw new Error('List Button Text must be 20 characters or fewer');
 		let sections = input.sections;
 		if (typeof sections === 'string') {
-			try {
-				sections = JSON.parse(sections);
-			} catch {
-				throw new Error('Sections must be valid JSON');
-			}
+			sections = jsonParse(sections, { errorMessage: 'Sections must be valid JSON' });
 		}
 		if (!Array.isArray(sections) || sections.length < 1 || sections.length > 10) {
 			throw new Error('Sections must be an array of 1 to 10 sections');

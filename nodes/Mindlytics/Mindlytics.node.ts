@@ -7,6 +7,9 @@ import {
 	INodePropertyOptions,
 	INodeType,
 	INodeTypeDescription,
+	JsonObject,
+	NodeApiError,
+	NodeConnectionTypes,
 	NodeOperationError,
 	ResourceMapperField,
 	ResourceMapperFields,
@@ -46,8 +49,9 @@ export class Mindlytics implements INodeType {
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
 		description: 'Send WhatsApp messages, manage contacts, templates, and broadcasts via Mindlytics',
 		defaults: { name: 'Mindlytics WhatsApp Marketing' },
-		inputs: ['main'],
-		outputs: ['main'],
+		usableAsTool: true,
+		inputs: [NodeConnectionTypes.Main],
+		outputs: [NodeConnectionTypes.Main],
 		credentials: [
 			{
 				name: 'whatsappBusinessPlatformApi',
@@ -229,7 +233,10 @@ export class Mindlytics implements INodeType {
 					});
 					continue;
 				}
-				throw error;
+				// API errors are already NodeApiErrors; anything else becomes a NodeOperationError (both no-op if already wrapped).
+				throw error instanceof NodeApiError
+					? error
+					: new NodeOperationError(this.getNode(), error as Error, { itemIndex: i });
 			}
 		}
 
@@ -658,7 +665,7 @@ async function handleConversation(
 				(error as { description?: string }).description =
 					'The 24-hour reply window is closed. Use Message → Send Template instead, or check $json.replyWindow.open with Conversation → Get first.';
 			}
-			throw error;
+			throw new NodeApiError(this.getNode(), error as JsonObject);
 		}
 	}
 

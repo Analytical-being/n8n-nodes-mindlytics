@@ -7,6 +7,9 @@ import {
 	INodeTypeDescription,
 	IWebhookFunctions,
 	IWebhookResponseData,
+	JsonObject,
+	NodeApiError,
+	NodeConnectionTypes,
 	NodeOperationError,
 } from 'n8n-workflow';
 
@@ -25,7 +28,7 @@ export class MindlyticsTrigger implements INodeType {
 		description: 'Starts the workflow when something happens in Mindlytics WhatsApp',
 		defaults: { name: 'Mindlytics Trigger' },
 		inputs: [],
-		outputs: ['main'],
+		outputs: [NodeConnectionTypes.Main],
 		credentials: [{ name: 'whatsappBusinessPlatformApi', required: true }],
 		webhooks: [
 			{
@@ -113,7 +116,7 @@ export class MindlyticsTrigger implements INodeType {
 						delete staticData.secret;
 						return false;
 					}
-					throw error;
+					throw new NodeApiError(this.getNode(), error as JsonObject);
 				}
 
 				// Bring the existing webhook in line with this node (URL, events, turned on).
@@ -169,7 +172,8 @@ export class MindlyticsTrigger implements INodeType {
 					try {
 						await wbpApiRequest.call(this, 'DELETE', `/api/v1/webhooks/${staticData.webhookId}`);
 					} catch (error) {
-						if (errorCode(error) !== 'WEBHOOK_NOT_FOUND') return false;
+						// Already gone counts as deleted; surface anything else so the webhook isn't silently left behind.
+						if (errorCode(error) !== 'WEBHOOK_NOT_FOUND') throw new NodeApiError(this.getNode(), error as JsonObject);
 					}
 				}
 				delete staticData.webhookId;
