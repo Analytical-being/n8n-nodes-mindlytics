@@ -109,7 +109,7 @@ export const MessageFields: INodeProperties[] = [
 		type: 'resourceMapper',
 		default: { mappingMode: 'defineBelow', value: null },
 		noDataExpression: true,
-		description: 'Click ↻ Refresh to detect variables from the selected template',
+		description: "Click ↻ Refresh to load what the template needs: the header file's https link and a value for each variable",
 		displayOptions: { show: { resource: ['message'], operation: ['sendTemplate'] } },
 		typeOptions: {
 			resourceMapper: {

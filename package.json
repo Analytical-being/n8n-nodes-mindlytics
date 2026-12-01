@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-mindlytics",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "N8N community node for Mindlytics – WhatsApp Business Platform: messages, conversations, broadcasts and webhook triggers",
   "keywords": [
     "n8n",

@@ -11,14 +11,15 @@ import {
 	NodeApiError,
 	NodeConnectionTypes,
 	NodeOperationError,
-	ResourceMapperField,
 	ResourceMapperFields,
 } from 'n8n-workflow';
 
 import {
 	buildInteractive,
 	errorCode,
+	fieldsFromRequires,
 	idempotencyKey,
+	templateVariables,
 	uploadMedia,
 	wbpApiRequest,
 	wbpApiRequestAllItems,
@@ -186,8 +187,7 @@ export class Mindlytics implements INodeType {
 				const template = await fetchTemplate.call(this, templateId);
 				if (!template) return { fields: [] };
 
-				const components = extractComponents(template);
-				const fields = buildFields(components);
+				const fields = fieldsFromRequires(template.requires as never);
 
 				if (fields.length === 0) {
 					return {
@@ -373,42 +373,7 @@ async function handleMessage(
 			body.contactId = contactLocator.value as string;
 		}
 
-		const parameters: IDataObject = {};
-
-		// Header text variable
-		if (vars.header_text_var) {
-			parameters.header = [vars.header_text_var];
-		}
-
-		// Header media URL
-		if (vars.header_media_url) {
-			parameters.headerMediaUrl = vars.header_media_url;
-		}
-
-		// Positional body variables (body_1, body_2, …)
-		const bodyArr: string[] = [];
-		for (let n = 1; vars[`body_${n}`] !== undefined; n++) {
-			bodyArr.push(String(vars[`body_${n}`] ?? ''));
-		}
-		if (bodyArr.length) parameters.body = bodyArr;
-
-		// Named body variables (body_named_<name>)
-		const namedBody: Record<string, string> = {};
-		for (const [key, val] of Object.entries(vars)) {
-			if (key.startsWith('body_named_')) {
-				namedBody[key.slice('body_named_'.length)] = String(val ?? '');
-			}
-		}
-		if (Object.keys(namedBody).length) parameters.namedBody = namedBody;
-
-		// Button dynamic URL suffixes (button_1, button_2, …)
-		const buttonArr: string[] = [];
-		for (let n = 1; vars[`button_${n}`] !== undefined; n++) {
-			buttonArr.push(String(vars[`button_${n}`] ?? ''));
-		}
-		if (buttonArr.length) parameters.buttons = buttonArr;
-
-		if (Object.keys(parameters).length) body.parameters = parameters;
+		Object.assign(body, templateVariables(vars));
 
 		return wbpApiRequest.call(
 			this,
@@ -525,35 +490,8 @@ async function handleBroadcast(
 		};
 		const vars = templateVars?.value ?? {};
 
-		const parameters: IDataObject = {};
-
-		if (vars.header_text_var) parameters.header = [vars.header_text_var];
-		if (vars.header_media_url) parameters.header = [vars.header_media_url];
-
-		const bodyArr: string[] = [];
-		for (let n = 1; vars[`body_${n}`] !== undefined; n++) {
-			bodyArr.push(String(vars[`body_${n}`] ?? ''));
-		}
-		if (bodyArr.length) parameters.body = bodyArr;
-
-		const buttonArr: string[] = [];
-		for (let n = 1; vars[`button_${n}`] !== undefined; n++) {
-			buttonArr.push(String(vars[`button_${n}`] ?? ''));
-		}
-		if (buttonArr.length) parameters.buttons = buttonArr;
-
-		if (Object.keys(parameters).length) body.parameters = parameters;
-
 		const mappingsRaw = options.contactFieldMappings as IDataObject | undefined;
-		if (mappingsRaw?.mappings) {
-			body.contactFieldMappings = (mappingsRaw.mappings as IDataObject[]).map((m) =>
-				stripEmpty({
-					apiKey: m.apiKey as string,
-					contactField: m.contactField as string,
-					fallbackValue: m.fallbackValue as string,
-				}),
-			);
-		}
+		Object.assign(body, templateVariables(vars, (mappingsRaw?.mappings as IDataObject[] | undefined) ?? []));
 
 		return wbpApiRequest.call(
 			this,
@@ -757,52 +695,6 @@ function parseJsonField(value: unknown): IDataObject {
 	return {};
 }
 
-// Build ResourceMapperFields from a parsed components array.
-function buildFields(components: IDataObject[]): ResourceMapperField[] {
-	const fields: ResourceMapperField[] = [];
-
-	const header = components.find((c) => (c.type as string)?.toUpperCase() === 'HEADER') as IDataObject | undefined;
-	if (header) {
-		const format = ((header.format as string) ?? '').toUpperCase();
-		if (format === 'TEXT' && typeof header.text === 'string' && header.text.includes('{{')) {
-			fields.push({ id: 'header_text_var', displayName: 'Header — Text Variable ({{1}})', required: true, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false });
-		} else if (format === 'IMAGE' || format === 'VIDEO' || format === 'DOCUMENT') {
-			const label = format.charAt(0) + format.slice(1).toLowerCase();
-			fields.push({ id: 'header_media_url', displayName: `Header — ${label} URL`, required: true, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false });
-		}
-	}
-
-	const body = components.find((c) => (c.type as string)?.toUpperCase() === 'BODY') as IDataObject | undefined;
-	if (body) {
-		const bodyText = (body.text as string) ?? '';
-		const namedMatches = [...bodyText.matchAll(/\{\{([a-zA-Z_]\w*)\}\}/g)];
-		if (namedMatches.length) {
-			for (const m of namedMatches) {
-				fields.push({ id: `body_named_${m[1]}`, displayName: `Body — {{${m[1]}}}`, required: true, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false });
-			}
-		} else {
-			const nums = [...new Set([...bodyText.matchAll(/\{\{(\d+)\}\}/g)].map((m) => parseInt(m[1], 10)))].sort((a, b) => a - b);
-			for (const num of nums) {
-				fields.push({ id: `body_${num}`, displayName: `Body — {{${num}}}`, required: true, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false });
-			}
-		}
-	}
-
-	const buttonsComp = components.find((c) => (c.type as string)?.toUpperCase() === 'BUTTONS') as IDataObject | undefined;
-	if (buttonsComp) {
-		const buttons = (buttonsComp.buttons ?? []) as IDataObject[];
-		let dynIdx = 1;
-		for (const btn of buttons) {
-			if (typeof btn.url === 'string' && btn.url.includes('{{')) {
-				fields.push({ id: `button_${dynIdx}`, displayName: `Button ${dynIdx} — Dynamic URL Suffix`, required: true, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false });
-				dynIdx++;
-			}
-		}
-	}
-
-	return fields;
-}
-
 // Fetch the full raw template object from the backend, trying both individual and list endpoints.
 async function fetchTemplate(
 	this: ILoadOptionsFunctions,
@@ -817,7 +709,7 @@ async function fetchTemplate(
 		) as IDataObject;
 		const data = (res.data ?? res) as IDataObject;
 		const tmpl = (data.template ?? data) as IDataObject;
-		if (tmpl.componentData !== undefined || tmpl.components !== undefined) return tmpl;
+		if (tmpl.requires !== undefined) return tmpl;
 	} catch {
 		// fall through to list endpoint
 	}
@@ -835,53 +727,4 @@ async function fetchTemplate(
 	} catch {
 		return null;
 	}
-}
-
-// Extract a normalised components array from a raw template object.
-// Handles every known format the Mindlytics API may return.
-function extractComponents(template: IDataObject): IDataObject[] {
-	// Check all candidate source fields
-	for (const sourceKey of ['components', 'componentData']) {
-		let raw: unknown = template[sourceKey];
-
-		// Unwrap JSON string (APIs sometimes store objects as stringified JSON)
-		if (typeof raw === 'string') {
-			try { raw = JSON.parse(raw); } catch { continue; }
-		}
-
-		if (!raw || typeof raw !== 'object') continue;
-
-		// Already an array of component objects
-		if (Array.isArray(raw)) {
-			return raw as IDataObject[];
-		}
-
-		const obj = raw as Record<string, unknown>;
-
-		// Nested components array: { components: [...] }
-		if (Array.isArray(obj.components)) {
-			return obj.components as IDataObject[];
-		}
-
-		// Mindlytics API format: numeric-indexed object { "0": {type:"HEADER",...}, "1": {type:"BODY",...} }
-		// Each value already carries its own `type` field — just extract the values as an array.
-		const keys = Object.keys(obj);
-		if (keys.length > 0 && keys.every((k) => /^\d+$/.test(k))) {
-			return Object.values(obj) as IDataObject[];
-		}
-
-		// Named-key fallback: { header: {...}, body: {...}, buttons: [...] }
-		const result: IDataObject[] = [];
-		for (const [key, val] of Object.entries(obj)) {
-			if (!val) continue;
-			if (Array.isArray(val)) {
-				result.push({ type: key.toUpperCase(), buttons: val });
-			} else if (typeof val === 'object') {
-				result.push({ ...(val as IDataObject), type: key.toUpperCase() });
-			}
-		}
-		if (result.length) return result;
-	}
-
-	return [];
 }

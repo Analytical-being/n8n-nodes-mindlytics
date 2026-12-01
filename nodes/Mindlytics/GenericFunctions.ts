@@ -254,3 +254,52 @@ function assertUnique(ids: string[], label: string): void {
 		seen.add(id);
 	}
 }
+
+// ─── Template needs (API 1.7.0: a template's `requires`, a send's `variables`) ──────────────
+
+/** The resource mapper field that holds a media header's link; every other field id is a requires.variables key */
+export const HEADER_MEDIA_FIELD = 'headerMediaUrl';
+
+interface Requires {
+	headerMedia?: { format?: string } | null;
+	variables?: Array<{ key: string; label?: string; example?: string | null }>;
+}
+
+/** One field per need: the header file link, then each variable by its key */
+export function fieldsFromRequires(requires: Requires | undefined) {
+	const field = (id: string, displayName: string) => ({
+		id, displayName, required: false, defaultMatch: false, display: true, type: 'string' as const, canBeUsedToMatch: false,
+	});
+	const fields = [];
+	const format = requires?.headerMedia?.format;
+	if (format) fields.push(field(HEADER_MEDIA_FIELD, `Header ${format.toLowerCase()} — https link`));
+	for (const v of requires?.variables ?? []) {
+		fields.push(field(v.key, `${v.label ?? v.key}${v.example ? ` (e.g. ${v.example})` : ''}`));
+	}
+	return fields;
+}
+
+/**
+ * The send body's headerMediaUrl and variables: a filled field is a fixed value; a contact field mapping
+ * (with its required fallback) takes over that key. Empty fields are left out, so the API names them as missing.
+ */
+export function templateVariables(
+	values: Record<string, unknown> | null | undefined,
+	mappings: Array<{ variableKey?: unknown; contactField?: unknown; fallbackValue?: unknown }> = [],
+): { headerMediaUrl?: string; variables?: Record<string, IDataObject> } {
+	const out: { headerMediaUrl?: string; variables?: Record<string, IDataObject> } = {};
+	const variables: Record<string, IDataObject> = {};
+	for (const [key, raw] of Object.entries(values ?? {})) {
+		const value = raw === null || raw === undefined ? '' : String(raw).trim();
+		if (!value) continue;
+		if (key === HEADER_MEDIA_FIELD) out.headerMediaUrl = value;
+		else variables[key] = { value };
+	}
+	for (const m of mappings) {
+		const key = String(m.variableKey ?? '').trim();
+		if (!key) continue;
+		variables[key] = { contactField: String(m.contactField ?? '').trim(), fallback: String(m.fallbackValue ?? '').trim() };
+	}
+	if (Object.keys(variables).length) out.variables = variables;
+	return out;
+}

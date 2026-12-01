@@ -2,7 +2,7 @@
 // idempotency keys. Run after a build: npm run check
 const assert = require('assert');
 const crypto = require('crypto');
-const { verifySignature, buildInteractive, idempotencyKey } = require('../dist/nodes/Mindlytics/GenericFunctions');
+const { verifySignature, buildInteractive, idempotencyKey, fieldsFromRequires, templateVariables } = require('../dist/nodes/Mindlytics/GenericFunctions');
 
 // ── verifySignature (vector built the way the Mindlytics docs describe)
 const secret = 'whsec_test';
@@ -62,5 +62,16 @@ assert.notStrictEqual(k, idempotencyKey('exec2', 'Send', 0, { a: 1 }));
 assert.notStrictEqual(k, idempotencyKey('exec1', 'Send', 1, { a: 1 }));
 assert.notStrictEqual(k, idempotencyKey('exec1', 'Send', 0, { a: 2 }));
 assert.ok(k.length <= 255);
+
+// ── template needs: fields from requires; fixed values, contact fields with fallbacks, the header link
+const fields = fieldsFromRequires({ headerMedia: { format: 'IMAGE' }, variables: [{ key: 'param_1', label: 'Body {{1}}', example: 'Asha' }, { key: 'button_0_url_1', label: 'Button "Track" URL', example: null }] });
+assert.deepStrictEqual(fields.map((f) => [f.id, f.displayName]), [['headerMediaUrl', 'Header image — https link'], ['param_1', 'Body {{1}} (e.g. Asha)'], ['button_0_url_1', 'Button "Track" URL']]);
+assert.deepStrictEqual(fieldsFromRequires(undefined), []);
+assert.deepStrictEqual(
+	templateVariables({ headerMediaUrl: ' https://cdn.shop.in/a.jpg ', param_1: 'Diwali', param_2: '', param_3: null }, [{ variableKey: 'param_2', contactField: 'customField.city', fallbackValue: 'your city' }]),
+	{ headerMediaUrl: 'https://cdn.shop.in/a.jpg', variables: { param_1: { value: 'Diwali' }, param_2: { contactField: 'customField.city', fallback: 'your city' } } },
+);
+assert.deepStrictEqual(templateVariables({ param_1: 'x' }, [{ variableKey: 'param_1', contactField: 'name', fallbackValue: 'there' }]).variables, { param_1: { contactField: 'name', fallback: 'there' } });
+assert.deepStrictEqual(templateVariables(null), {});
 
 console.log('check: all assertions passed');

@@ -207,7 +207,7 @@ export const BroadcastFields: INodeProperties[] = [
 		type: 'resourceMapper',
 		default: { mappingMode: 'defineBelow', value: null },
 		noDataExpression: true,
-		description: 'Click ↻ Refresh to detect variables from the selected template',
+		description: "Click ↻ Refresh to load what the template needs: the header file's https link and each variable. A filled field is the same value for everyone; to use each contact's own value, leave it empty and add a Contact Field Mapping for its key below.",
 		displayOptions: { show: { resource: ['broadcast'], operation: ['create'] } },
 		typeOptions: {
 			resourceMapper: {
@@ -242,7 +242,7 @@ export const BroadcastFields: INodeProperties[] = [
 				typeOptions: { multipleValues: true },
 				default: {},
 				description:
-					'Map template parameters to per-contact field values for personalisation',
+					"Fill a template variable from each contact's own field. The fallback is required: it is used when a contact's field is empty.",
 				options: [
 					{
 						name: 'mappings',
@@ -250,29 +250,31 @@ export const BroadcastFields: INodeProperties[] = [
 						values: [
 							{
 								displayName: 'Parameter Key',
-								name: 'apiKey',
+								name: 'variableKey',
 								type: 'string',
-								typeOptions: { password: true },
+								required: true,
 								default: '',
 								placeholder: 'param_1',
 								description:
-									'Template parameter key (param_1, header_param_1, button_0_url_1, …)',
+									'The variable key, as shown on its field above (param_1, header_param_1, body_named_city, button_0_url_1, …)',
 							},
 							{
 								displayName: 'Contact Field',
 								name: 'contactField',
 								type: 'string',
+								required: true,
 								default: '',
-								placeholder: 'customField.discountCode',
+								placeholder: 'customField.city',
 								description:
-									'Contact field to read from (name, email, customField.fieldName)',
+									'Contact field to read from: name, phoneNumber, email, language, timezone, source, or customField.fieldName',
 							},
 							{
 								displayName: 'Fallback Value',
 								name: 'fallbackValue',
 								type: 'string',
+								required: true,
 								default: '',
-								description: 'Value to use when the contact field is empty',
+								description: "Value used when a contact's field is empty (required)",
 							},
 						],
 					},

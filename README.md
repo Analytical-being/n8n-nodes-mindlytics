@@ -96,7 +96,9 @@ The number joins the opt-out list that campaigns, follow-ups and template sends 
 1. Set Resource → **Broadcast**, Operation → **Create**
 2. Choose a Template
 3. Set at least one **Audience** filter (Tag IDs, Language, Source, etc.)
-4. Optionally add static parameters or per-contact field mappings for personalisation
+4. Click ↻ Refresh under **Template Variables**: it lists what the template needs (the header file's https link and each variable). A filled field is the same value for everyone
+5. For each contact's own value, leave that field empty and add a **Contact Field Mapping** (variable key, contact field, and a fallback, which is required)
+6. Keep **Dry Run** on first: it checks every need and shows the first recipient's message and the header file
 
 ### List Broadcasts
 
@@ -113,6 +115,13 @@ The number joins the opt-out list that campaigns, follow-ups and template sends 
 - Errors show Mindlytics' error code, hint and request ID (quote the request ID to hello@mindlytics.in). With **Continue On Fail**, failed items output `{ error, code }`
 
 ## Changelog
+
+### 0.3.0
+- Needs Mindlytics API 1.7.0. Template sends and broadcasts send `variables` and `headerMediaUrl` instead of `parameters`
+- Template Variables load from the template's `requires`: the header file link and every variable (named, buttons, coupon codes, offers), with Meta's sample
+- Broadcasts can carry a header image, video or document (before, the link was sent in the wrong field)
+- Contact Field Mappings need a fallback; the key field is no longer hidden
+- Upgrading: open each Send Template and Create Broadcast node and click ↻ Refresh under Template Variables, since the field names changed
 
 ### 0.2.2
 - Passes n8n's community package scan (`npx @n8n/scan-community-package`)
