@@ -303,3 +303,25 @@ export function templateVariables(
 	if (Object.keys(variables).length) out.variables = variables;
 	return out;
 }
+
+/** The campaign audience filter (API audience.filter) from the node's Audience fields */
+export function buildAudienceFilter(raw: IDataObject): IDataObject {
+	const list = (v: unknown) => String(v ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+	let filter: IDataObject = {};
+	if (raw.filterJson) {
+		const parsed = typeof raw.filterJson === 'string' ? JSON.parse(raw.filterJson || '{}') : raw.filterJson;
+		if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) filter = { ...(parsed as IDataObject) };
+	}
+	const names = list(raw.tagNames);
+	if (names.length) filter.tags = { names, match: (raw.tagMatch as string) || 'any' };
+	const conditions = ((raw.fieldConditions as IDataObject | undefined)?.conditions ?? []) as IDataObject[];
+	const fields = conditions.map((c) => {
+		const op = String(c.op ?? 'any');
+		const key = String(c.key ?? '').trim();
+		if (op === 'any' || op === 'none') return { key, op, values: list(c.values) };
+		if (op === 'after' || op === 'before') return { key, op, date: String(c.date ?? '').trim() };
+		return { key, op };
+	});
+	if (fields.length) filter.fields = fields;
+	return filter;
+}

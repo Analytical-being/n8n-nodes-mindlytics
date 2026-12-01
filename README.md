@@ -95,7 +95,7 @@ The number joins the opt-out list that campaigns, follow-ups and template sends 
 
 1. Set Resource → **Broadcast**, Operation → **Create**
 2. Choose a Template
-3. Set at least one **Audience** filter (Tag IDs, Language, Source, etc.)
+3. Pick the **Audience**: tag names, custom field conditions (e.g. city is any of SURENDRANAGAR, SURENDRANAGR), and any other filter part as JSON. No parts means everyone who can get a campaign
 4. Click ↻ Refresh under **Template Variables**: it lists what the template needs (the header file's https link and each variable). A filled field is the same value for everyone
 5. For each contact's own value, leave that field empty and add a **Contact Field Mapping** (variable key, contact field, and a fallback, which is required)
 6. Keep **Dry Run** on first: it checks every need and shows the first recipient's message and the header file
@@ -121,6 +121,7 @@ The number joins the opt-out list that campaigns, follow-ups and template sends 
 - Template Variables load from the template's `requires`: the header file link and every variable (named, buttons, coupon codes, offers), with Meta's sample
 - Broadcasts can carry a header image, video or document (before, the link was sent in the wrong field)
 - Contact Field Mappings need a fallback; the key field is no longer hidden
+- Broadcast **Audience** uses the Mindlytics campaign filter: tag names (any or all), custom field conditions, and more parts as JSON. The old Tag IDs, Language, Timezone, Source, Email and Custom Fields filters are gone; set the audience again on existing Create Broadcast nodes
 - Upgrading: open each Send Template and Create Broadcast node and click ↻ Refresh under Template Variables, since the field names changed
 
 ### 0.2.2

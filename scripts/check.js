@@ -2,7 +2,7 @@
 // idempotency keys. Run after a build: npm run check
 const assert = require('assert');
 const crypto = require('crypto');
-const { verifySignature, buildInteractive, idempotencyKey, fieldsFromRequires, templateVariables } = require('../dist/nodes/Mindlytics/GenericFunctions');
+const { verifySignature, buildInteractive, idempotencyKey, fieldsFromRequires, templateVariables, buildAudienceFilter } = require('../dist/nodes/Mindlytics/GenericFunctions');
 
 // ── verifySignature (vector built the way the Mindlytics docs describe)
 const secret = 'whsec_test';
@@ -73,5 +73,12 @@ assert.deepStrictEqual(
 );
 assert.deepStrictEqual(templateVariables({ param_1: 'x' }, [{ variableKey: 'param_1', contactField: 'name', fallbackValue: 'there' }]).variables, { param_1: { contactField: 'name', fallback: 'there' } });
 assert.deepStrictEqual(templateVariables(null), {});
+
+// ── campaign audience filter from the node's fields
+assert.deepStrictEqual(buildAudienceFilter({}), {});
+assert.deepStrictEqual(
+	buildAudienceFilter({ tagNames: 'vip, diwali ', tagMatch: 'all', fieldConditions: { conditions: [{ key: 'city', op: 'any', values: 'SURENDRANAGAR, SURENDRANAGR' }, { key: 'dob', op: 'after', date: '2000-01-01' }, { key: 'email2', op: 'set' }] }, filterJson: '{"orders":{"min":1}}' }),
+	{ orders: { min: 1 }, tags: { names: ['vip', 'diwali'], match: 'all' }, fields: [{ key: 'city', op: 'any', values: ['SURENDRANAGAR', 'SURENDRANAGR'] }, { key: 'dob', op: 'after', date: '2000-01-01' }, { key: 'email2', op: 'set' }] },
+);
 
 console.log('check: all assertions passed');

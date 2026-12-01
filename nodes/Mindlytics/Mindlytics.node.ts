@@ -16,6 +16,7 @@ import {
 
 import {
 	buildInteractive,
+	buildAudienceFilter,
 	errorCode,
 	fieldsFromRequires,
 	idempotencyKey,
@@ -467,17 +468,7 @@ async function handleBroadcast(
 		const audienceRaw = this.getNodeParameter('audience', i) as IDataObject;
 		const options = this.getNodeParameter('additionalOptions', i) as IDataObject;
 
-		const audience: IDataObject = {};
-		if (audienceRaw.tagIds) {
-			audience.tagIds = splitCommaList(audienceRaw.tagIds as string);
-		}
-		if (audienceRaw.language) audience.language = audienceRaw.language;
-		if (audienceRaw.timezone) audience.timezone = audienceRaw.timezone;
-		if (audienceRaw.source) audience.source = audienceRaw.source;
-		if (audienceRaw.email) audience.email = audienceRaw.email;
-		if (audienceRaw.customFields) {
-			audience.customFields = parseJsonField(audienceRaw.customFields);
-		}
+		const audience: IDataObject = { filter: buildAudienceFilter(audienceRaw) };
 
 		const body: IDataObject = { templateId, audience };
 
