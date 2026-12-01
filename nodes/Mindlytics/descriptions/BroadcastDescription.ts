@@ -166,7 +166,7 @@ export const BroadcastFields: INodeProperties[] = [
 				typeOptions: { multipleValues: true },
 				default: {},
 				description:
-					'Up to 10 conditions on custom fields (e.g. city). Values match exactly: list every spelling (the Contacts page's field filter in Mindlytics shows them all).',
+					'Up to 10 conditions on custom fields (e.g. city). Values match exactly: list every spelling (the field filter on the Mindlytics Contacts page shows them all).',
 				options: [
 					{
 						name: 'conditions',
