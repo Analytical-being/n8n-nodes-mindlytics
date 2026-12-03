@@ -116,13 +116,17 @@ The number joins the opt-out list that campaigns, follow-ups and template sends 
 
 ## Changelog
 
+### 0.2.4
+- The Mindlytics node now has two versions. Existing nodes stay on **version 1** and keep the 0.2.2 behaviour: the Tag IDs, Email, Language, Timezone, Source and Custom Fields audience filters, the old Template Variables fields, and Contact Field Mappings keyed by `apiKey`
+- New nodes use **version 2**, with the 0.2.3 changes below. To move an existing node, add a new Mindlytics node and set it up again
+
 ### 0.2.3
 - Needs Mindlytics API 1.6.1. Template sends and broadcasts send `variables` and `headerMediaUrl` instead of `parameters`
 - Template Variables load from the template's `requires`: the header file link and every variable (named, buttons, coupon codes, offers), with Meta's sample
 - Broadcasts can carry a header image, video or document (before, the link was sent in the wrong field)
 - Contact Field Mappings need a fallback; the key field is no longer hidden
 - Broadcast **Audience** uses the Mindlytics campaign filter: tag names (any or all), custom field conditions, and more parts as JSON. The old Tag IDs, Language, Timezone, Source, Email and Custom Fields filters are gone; set the audience again on existing Create Broadcast nodes
-- Upgrading: open each Send Template and Create Broadcast node and click ↻ Refresh under Template Variables, since the field names changed
+- Upgrading: from 0.2.4 these changes apply only to new (version 2) nodes; existing nodes keep working as before
 
 ### 0.2.2
 - Passes n8n's community package scan (`npx @n8n/scan-community-package`)

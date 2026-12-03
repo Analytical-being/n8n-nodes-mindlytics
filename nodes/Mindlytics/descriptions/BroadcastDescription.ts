@@ -139,7 +139,7 @@ export const BroadcastFields: INodeProperties[] = [
 		default: {},
 		description:
 			"Who receives it, with the Mindlytics campaign page's filter. Every part must match; no parts means everyone who can get a campaign. Opted-out, blocked and inactive contacts are always left out.",
-		displayOptions: { show: { resource: ['broadcast'], operation: ['create'] } },
+		displayOptions: { show: { resource: ['broadcast'], operation: ['create'], '@version': [2] } },
 		options: [
 			{
 				displayName: 'Tag Names',
@@ -217,6 +217,76 @@ export const BroadcastFields: INodeProperties[] = [
 			},
 		],
 	},
+	// v1 audience (node version 1 keeps its original filters)
+	{
+		displayName: 'Audience',
+		name: 'audience',
+		type: 'collection',
+		placeholder: 'Add Audience Filter',
+		default: {},
+		required: true,
+		description:
+			'Define who receives this broadcast. At least one filter is required. Filters are combined with AND logic.',
+		displayOptions: { show: { resource: ['broadcast'], operation: ['create'], '@version': [1] } },
+		options: [
+			{
+				displayName: 'Custom Fields Filter (JSON)',
+				name: 'customFields',
+				type: 'json',
+				default: '{}',
+				description: 'Filter by custom field values, e.g. {"plan":"premium"}',
+			},
+			{
+				displayName: 'Email',
+				name: 'email',
+				type: 'string',
+				placeholder: 'name@email.com',
+				default: '',
+				description: 'Filter contacts by exact email match',
+			},
+			{
+				displayName: 'Language',
+				name: 'language',
+				type: 'string',
+				default: '',
+				placeholder: 'en',
+				description: 'Filter contacts by language code',
+			},
+			{
+				displayName: 'Source',
+				name: 'source',
+				type: 'options',
+				options: [
+					{ name: 'API', value: 'API' },
+					{ name: 'Broadcast', value: 'BROADCAST' },
+					{ name: 'Chat', value: 'CHAT' },
+					{ name: 'Google Sheets', value: 'GOOGLE_SHEETS' },
+					{ name: 'Import', value: 'IMPORT' },
+					{ name: 'Manual', value: 'MANUAL' },
+					{ name: 'Shopify', value: 'SHOPIFY' },
+					{ name: 'Webhook', value: 'WEBHOOK' },
+				],
+				default: 'MANUAL',
+				description: 'Filter contacts by how they were added',
+			},
+			{
+				displayName: 'Tag IDs',
+				name: 'tagIds',
+				type: 'string',
+				default: '',
+				placeholder: 'uuid1, uuid2',
+				description: 'Comma-separated list of tag UUIDs to target',
+			},
+			{
+				displayName: 'Timezone',
+				name: 'timezone',
+				type: 'string',
+				default: '',
+				placeholder: 'Asia/Kolkata',
+				description: 'Filter contacts by timezone (IANA format)',
+			},
+		],
+	},
 	// ─── TEMPLATE VARIABLES (auto-detected) ─────────────────────────────────
 	{
 		displayName: 'Template Variables',
@@ -243,7 +313,7 @@ export const BroadcastFields: INodeProperties[] = [
 		type: 'collection',
 		placeholder: 'Add Option',
 		default: {},
-		displayOptions: { show: { resource: ['broadcast'], operation: ['create'] } },
+		displayOptions: { show: { resource: ['broadcast'], operation: ['create'], '@version': [2] } },
 		options: [
 			{
 				displayName: 'Broadcast Name',
@@ -292,6 +362,90 @@ export const BroadcastFields: INodeProperties[] = [
 								required: true,
 								default: '',
 								description: "Value used when a contact's field is empty (required)",
+							},
+						],
+					},
+				],
+			},
+			{
+				displayName: 'Dry Run',
+				name: 'dryRun',
+				type: 'boolean',
+				default: true,
+				description:
+					'Whether to only preview (recipient count, estimated Meta cost) without sending or saving anything',
+			},
+			{
+				displayName: 'Idempotency Key',
+				name: 'idempotencyKey',
+				type: 'string',
+				default: '',
+				description:
+					'Same key and body within 24 hours returns the first result and creates nothing again. Leave empty to use one derived from this execution.',
+			},
+			{
+				displayName: 'Scheduled At',
+				name: 'scheduledAt',
+				type: 'dateTime',
+				default: '',
+				description: 'Schedule the broadcast for a future date/time. Leave empty to send immediately.',
+			},
+		],
+	},
+	// v1 options (Contact Field Mappings keyed by apiKey)
+	{
+		displayName: 'Additional Options',
+		name: 'additionalOptions',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
+		displayOptions: { show: { resource: ['broadcast'], operation: ['create'], '@version': [1] } },
+		options: [
+			{
+				displayName: 'Broadcast Name',
+				name: 'name',
+				type: 'string',
+				default: '',
+				description: 'Display name for this campaign. Auto-generated if left empty.',
+			},
+			{
+				displayName: 'Contact Field Mappings',
+				name: 'contactFieldMappings',
+				type: 'fixedCollection',
+				typeOptions: { multipleValues: true },
+				default: {},
+				description:
+					'Map template parameters to per-contact field values for personalisation',
+				options: [
+					{
+						name: 'mappings',
+						displayName: 'Mapping',
+						values: [
+							{
+								displayName: 'Parameter Key',
+								name: 'apiKey',
+								type: 'string',
+								typeOptions: { password: true },
+								default: '',
+								placeholder: 'param_1',
+								description:
+									'Template parameter key (param_1, header_param_1, button_0_url_1, …)',
+							},
+							{
+								displayName: 'Contact Field',
+								name: 'contactField',
+								type: 'string',
+								default: '',
+								placeholder: 'customField.discountCode',
+								description:
+									'Contact field to read from (name, email, customField.fieldName)',
+							},
+							{
+								displayName: 'Fallback Value',
+								name: 'fallbackValue',
+								type: 'string',
+								default: '',
+								description: 'Value to use when the contact field is empty',
 							},
 						],
 					},
